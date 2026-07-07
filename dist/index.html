@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Suduq Genesis</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #0b0d12;
+      overflow: hidden;
+      font-family: -apple-system, "Segoe UI", sans-serif;
+    }
+    #app { position: relative; width: 100vw; height: 100vh; }
+    canvas { display: block; touch-action: none; }
+
+    .agent-label {
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      user-select: none;
+    }
+    .agent-name {
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      white-space: nowrap;
+    }
+    .agent-state {
+      color: #c9d1e0;
+      font-size: 10px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      white-space: nowrap;
+    }
+    .agent-icon {
+      font-size: 16px;
+      line-height: 1;
+      height: 18px;
+    }
+    .agent-rel {
+      color: #a9b3c6;
+      font-size: 9px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      white-space: nowrap;
+    }
+    .agent-belief {
+      color: #d7dbe6;
+      font-size: 9px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      white-space: nowrap;
+    }
+    .bar-track {
+      width: 54px;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.15);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.15s linear;
+    }
+    .bar-fill.hunger { background: linear-gradient(90deg, #ffb454, #ff6b6b); }
+    .bar-fill.energy { background: linear-gradient(90deg, #4ecdc4, #55e6c1); }
+
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      color: #e6e9f0;
+      font-size: 12px;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    #relationships-panel {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      width: 220px;
+      background: rgba(15, 17, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #e6e9f0;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+    .rel-panel-title {
+      font-weight: 600;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      opacity: 0.55;
+      margin-bottom: 6px;
+    }
+    .rel-panel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rel-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 11px;
+    }
+    .rel-names {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rel-value {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    .rel-friend .rel-value { color: #7fe0c0; }
+    .rel-rival .rel-value { color: #ff8a8a; }
+    .rel-neutral .rel-value { color: #9aa4b8; }
+
+    #food-supply-meter {
+      position: absolute;
+      top: 46px;
+      left: 16px;
+      width: 180px;
+      color: #e6e9f0;
+      pointer-events: none;
+    }
+    .food-meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      opacity: 0.75;
+      margin-bottom: 3px;
+    }
+    .food-meter-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .food-meter-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #6bcf7f, #4fae5a);
+      transition: width 0.2s linear, background 0.3s linear;
+    }
+    .food-meter-fill.low {
+      background: linear-gradient(90deg, #ff8a3d, #ff6b6b);
+    }
+
+    #belief-panel {
+      position: absolute;
+      top: 92px;
+      left: 16px;
+      width: 180px;
+      color: #e6e9f0;
+      pointer-events: none;
+    }
+    .belief-panel-title {
+      font-weight: 600;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      opacity: 0.55;
+      margin-bottom: 6px;
+    }
+    .belief-bar {
+      display: flex;
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.1);
+      margin-bottom: 6px;
+    }
+    .belief-segment {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .belief-counts {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+    }
+    .belief-count {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .belief-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    #stats-panel {
+      position: absolute;
+      top: 150px;
+      left: 16px;
+      width: 180px;
+      color: #e6e9f0;
+      font-size: 11px;
+      opacity: 0.85;
+      pointer-events: none;
+      line-height: 1.6;
+    }
+
+    #network-panel, #belief-history-panel {
+      position: absolute;
+      right: 16px;
+      width: 220px;
+      background: rgba(15, 17, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #e6e9f0;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+    #network-panel { top: 260px; }
+    #belief-history-panel { top: 420px; }
+    .panel-title {
+      font-weight: 600;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      opacity: 0.55;
+      margin-bottom: 6px;
+    }
+    #network-panel canvas, #belief-history-panel canvas {
+      display: block;
+      width: 100%;
+    }
+
+    #debug-overlay {
+      position: absolute;
+      right: 16px;
+      bottom: 68px;
+      width: 240px;
+      background: rgba(15, 17, 24, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #e6e9f0;
+      font-size: 11px;
+      line-height: 1.55;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+      display: none;
+    }
+    #debug-overlay.visible { display: block; }
+    #debug-overlay .debug-title {
+      font-weight: 700;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    #debug-overlay .debug-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    #debug-overlay .debug-section {
+      margin-top: 6px;
+      opacity: 0.6;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    #bottom-toolbar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 17, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      padding: 6px 10px;
+      backdrop-filter: blur(4px);
+    }
+    #speed-controls, #persistence-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #bottom-toolbar button {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e6e9f0;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    #bottom-toolbar button:hover { background: rgba(255, 255, 255, 0.14); }
+    #bottom-toolbar button.active { background: #4fae5a; border-color: #4fae5a; color: #0b0d12; }
+    .persistence-status {
+      color: #a9b3c6;
+      font-size: 10px;
+      min-width: 90px;
+    }
+
+    #dashboard-toggle {
+      display: none;
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      z-index: 20;
+      background: rgba(15, 17, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e6e9f0;
+      font-size: 16px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* Below this width, the two fixed corner columns of panels would
+       overlap the 3D view and each other — collapse them into a single
+       scrollable drawer toggled by the button above instead. */
+    @media (max-width: 768px) {
+      #dashboard-toggle { display: block; }
+
+      #dashboard-panels {
+        position: fixed;
+        top: 60px;
+        right: 8px;
+        left: 8px;
+        bottom: calc(76px + env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        overflow-y: auto;
+        background: rgba(10, 11, 16, 0.6);
+        border-radius: 14px;
+        padding: 10px;
+        z-index: 15;
+      }
+      #dashboard-panels.collapsed { display: none; }
+      #dashboard-panels > * {
+        position: static !important;
+        width: 100% !important;
+        top: auto !important;
+        left: auto !important;
+        right: auto !important;
+      }
+
+      #bottom-toolbar {
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        max-width: calc(100vw - 24px);
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      #debug-overlay {
+        width: min(240px, calc(100vw - 32px));
+        bottom: calc(68px + env(safe-area-inset-bottom));
+      }
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/index-C8Rb75JM.js"></script>
+</head>
+<body>
+  <div id="app">
+    <button id="dashboard-toggle" title="Toggle dashboard">☰</button>
+    <div id="dashboard-panels">
+      <div id="hud">Suduq Genesis — Phase 7 · drag to orbit, scroll to zoom · hover a person for details</div>
+    </div>
+    <div id="bottom-toolbar"></div>
+  </div>
+
+</body>
+</html>
